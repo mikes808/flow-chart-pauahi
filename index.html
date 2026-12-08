@@ -210,11 +210,41 @@ body.readonly .icon.unpin { display: none; }
 .histmsg { font-size: 13px; margin: 0; min-height: 1.2em; color: var(--start); }
 .histmsg.err { color: var(--end); }
 .btn.small { font-size: 13px; padding: 4px 10px; }
+.btn.danger:hover { border-color: var(--end); color: var(--end); }
+.chartbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.chartbar .cb-l { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.chartbar select { font-size: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); max-width: min(360px, 100%); }
+.chartbar .spacer { flex: 1; }
+.dialog .form2 { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; align-items: center; font-size: 14px; }
+.dialog .form2 input, .tplsave input { font-size: 14px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); width: 100%; min-width: 0; }
+.dialog .form2 input:focus, .tplsave input:focus { outline: none; border-color: var(--accent); }
+.dialog .sect { margin: 0; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.picklist { display: flex; flex-direction: column; gap: 6px; max-height: 38vh; overflow: auto; }
+.pick { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+.pick:hover { border-color: var(--accent); }
+.pick:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent); }
+.pick .pn { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.pick .pm { font-size: 12px; color: var(--muted); }
+.pick > span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.filebtn { align-self: flex-start; font-size: 13px; color: var(--accent); cursor: pointer; text-decoration: underline; position: relative; }
+.filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.filebtn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tplsave { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 14px; }
+.tplsave input { flex: 1 1 200px; width: auto; }
+.histrow .acts { display: flex; gap: 6px; flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="chartbar">
+    <label class="cb-l" for="chartSel">Flowchart</label>
+    <select id="chartSel"></select>
+    <button class="btn primary" id="newChartBtn" type="button">+ New flowchart</button>
+    <button class="btn" id="tplBtn" type="button">Templates</button>
+    <span class="spacer"></span>
+    <button class="btn danger" id="delChartBtn" type="button">Delete this flowchart</button>
+  </div>
   <header>
     <div class="title-block">
       <input id="chartTitle" aria-label="Flowchart title" value="New Customer Onboarding">
@@ -235,7 +265,6 @@ body.readonly .icon.unpin { display: none; }
     <button class="btn" id="redoBtn" type="button" title="Redo (Ctrl+Shift+Z or Cmd+Shift+Z)" disabled>&#8618; Redo</button>
     <button class="btn" id="copyText" type="button">Copy as text</button>
     <button class="btn" id="histBtn" type="button">History</button>
-    <button class="btn" id="resetBtn" type="button">Reset template</button>
     <span class="toast" id="toast" role="status"></span>
     <span class="spacer"></span>
     <div class="legend" aria-label="Shape legend">
@@ -281,6 +310,37 @@ body.readonly .icon.unpin { display: none; }
   </div>
 </div>
 
+<div class="dialog-back" id="newDlg" role="dialog" aria-modal="true" aria-labelledby="newTitle">
+  <div class="dialog wide">
+    <h3 id="newTitle">New flowchart</h3>
+    <div class="form2">
+      <label for="newName">Name</label><input id="newName" type="text" autocomplete="off">
+      <label for="newStart">Start date</label><input id="newStart" type="date">
+    </div>
+    <p class="sect">Start from</p>
+    <div class="picklist" id="newPick" role="radiogroup" aria-label="Start from"></div>
+    <label class="filebtn">Open a template file someone sent you<input type="file" id="tplFile" accept=".json,application/json"></label>
+    <p class="histmsg" id="newMsg" role="status"></p>
+    <div class="btns">
+      <button class="btn" id="newCancel" type="button">Cancel</button>
+      <button class="btn primary" id="newCreate" type="button">Create flowchart</button>
+    </div>
+  </div>
+</div>
+
+<div class="dialog-back" id="tplDlg" role="dialog" aria-modal="true" aria-labelledby="tplTitle">
+  <div class="dialog wide">
+    <h3 id="tplTitle">Templates</h3>
+    <p class="histnote">A template keeps this flowchart's steps, chains, durations and notes. Its start date and any dates set by hand are left out, so each new flowchart made from it gets its own.</p>
+    <div class="tplsave"><label for="tplName">Name</label><input id="tplName" type="text" autocomplete="off"><button class="btn primary" id="tplSave" type="button">Save this flowchart as a template</button></div>
+    <p class="histmsg" id="tplMsg" role="status"></p>
+    <p class="sect">Templates in this browser</p>
+    <div class="histlist" id="tplList"></div>
+    <p class="histnote">To give a template to another project manager, download it and send them the file. They open it from <b>+ New flowchart</b>.</p>
+    <div class="btns"><button class="btn" id="tplClose" type="button">Done</button></div>
+  </div>
+</div>
+
 <div class="dialog-back" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgText">
   <div class="dialog">
     <p id="dlgText">Replace this flowchart with the example template? Your edits will be lost.</p>
@@ -319,7 +379,35 @@ body.readonly .icon.unpin { display: none; }
 
   // ---------- State ----------
   let state;
-  const KEY = "flowchart-template-v2", OLD_KEY = "flowchart-template-v1";
+  const OLD_KEY = "flowchart-template-v1";
+  // Several flowcharts live in this browser. KEY, TKEY and HKEY point at the open one.
+  const LIB = "flowchart-library-v1", LEGACY_KEY = "flowchart-template-v2", LEGACY_HKEY = "flowchart-history-v1", TPLS = "flowchart-templates-v1";
+  let KEY, TKEY, HKEY, lib;
+  const chartKey = id => "flowchart-chart-" + id;
+  function useChart(id) { lib.current = id; KEY = chartKey(id); TKEY = KEY + "-saved-at"; HKEY = "flowchart-history-" + id; }
+  function writeLib() { try { localStorage.setItem(LIB, JSON.stringify(lib)); } catch (e) {} }
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function initLib() {
+    try { lib = JSON.parse(localStorage.getItem(LIB)); } catch (e) { lib = null; }
+    if (!lib || !Array.isArray(lib.charts) || !lib.charts.length) {
+      // First visit with this version: the flowchart already in this browser becomes the first one.
+      const id = newId(); let title = "New Customer Onboarding";
+      lib = { current: id, charts: [] };
+      try {
+        const old = localStorage.getItem(LEGACY_KEY);
+        if (old) {
+          localStorage.setItem(chartKey(id), old);
+          const ts = localStorage.getItem(LEGACY_KEY + "-saved-at"); if (ts) localStorage.setItem(chartKey(id) + "-saved-at", ts);
+          try { title = JSON.parse(old).title || title; } catch (e) {}
+        }
+        const h = localStorage.getItem(LEGACY_HKEY); if (h) localStorage.setItem("flowchart-history-" + id, h);
+      } catch (e) {}
+      lib.charts.push({ id, title, updated: Date.now() });
+      writeLib();
+    }
+    if (!lib.charts.some(c => c.id === lib.current)) lib.current = lib.charts[0].id;
+    useChart(lib.current);
+  }
   function maxId(items) { let m = 0; walk(items, it => { m = Math.max(m, +it.id || 0); }); return m; }
   function walk(items, fn) { items.forEach(it => { fn(it); if (isSplit(it)) it.branches.forEach(b => walk(b, fn)); }); }
   function load() {
@@ -339,7 +427,7 @@ body.readonly .icon.unpin { display: none; }
     return s;
   }
   // ---------- Version history (kept in this browser) ----------
-  const HKEY = "flowchart-history-v1", TKEY = KEY + "-saved-at", AUTO_EVERY = 10 * 60 * 1000, KEEP = 40;
+  const AUTO_EVERY = 10 * 60 * 1000, KEEP = 40;
   function readHist() { try { const h = JSON.parse(localStorage.getItem(HKEY)); return Array.isArray(h) ? h : []; } catch (e) { return []; } }
   function writeHist(h) {
     h = h.slice(0, KEEP);
@@ -363,6 +451,12 @@ body.readonly .icon.unpin { display: none; }
       }
       localStorage.setItem(KEY, next); localStorage.setItem(TKEY, String(now));
     } catch (e) {}
+    const entry = lib && lib.charts.find(c => c.id === lib.current);
+    if (entry) {
+      const t = (state.title || "").trim() || "Untitled flowchart";
+      if (entry.title !== t) { entry.title = t; const o = document.querySelector(`#chartSel option[value="${entry.id}"]`); if (o) o.textContent = t; }
+      entry.updated = Date.now(); writeLib();
+    }
   }
 
   // ---------- Time ----------
@@ -904,15 +998,15 @@ body.readonly .icon.unpin { display: none; }
   const dlg = document.getElementById("dlg");
   let pendingChain = null;
   function openDialog(text, yes) { document.getElementById("dlgText").textContent = text; document.getElementById("dlgYes").textContent = yes; dlg.classList.add("open"); document.getElementById("dlgNo").focus(); }
-  document.getElementById("resetBtn").addEventListener("click", () => { pendingChain = null; openDialog("Replace this flowchart with the example template? Your edits will be lost.", "Reset"); });
-  document.getElementById("dlgNo").addEventListener("click", () => dlg.classList.remove("open"));
+  let pendingAction = null;
+  function confirmThen(text, yes, fn) { pendingChain = null; pendingAction = fn; openDialog(text, yes); }
+  document.getElementById("dlgNo").addEventListener("click", () => { pendingAction = null; dlg.classList.remove("open"); });
   document.getElementById("dlgYes").addEventListener("click", () => {
     dlg.classList.remove("open");
     if (pendingChain) { removeChain(pendingChain.split, pendingChain.bi); pendingChain = null; save(); render(); toast("Chain deleted"); return; }
-    try { addVersion(JSON.stringify(state), "restore"); localStorage.removeItem(KEY); localStorage.removeItem(OLD_KEY); } catch (e) {}
-    state = load(); trackUndo(); render(); toast("Template restored. Your previous flowchart is in History.");
+    if (pendingAction) { const f = pendingAction; pendingAction = null; f(); }
   });
-  document.addEventListener("keydown", e => { if (e.key === "Escape") { dlg.classList.remove("open"); histDlg.classList.remove("open"); moveDlg.classList.remove("open"); } });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") { dlg.classList.remove("open"); pendingAction = null; histDlg.classList.remove("open"); moveDlg.classList.remove("open"); newDlg.classList.remove("open"); tplDlg.classList.remove("open"); } });
 
   // ---------- History dialog ----------
   const histDlg = document.getElementById("histDlg"), histList = document.getElementById("histList");
@@ -1196,9 +1290,195 @@ body.readonly .icon.unpin { display: none; }
     } finally { btn.disabled = false; btn.textContent = "Export fillable PDF"; }
   });
 
-  window.__fc = { get state() { return state; }, buildPdf, render, branchFrom, applyRejoin, removeChain, locate };
+  // ---------- Save a file (template downloads) ----------
+  async function saveFile(filename, text) {
+    const downloads = downloadsP ? await downloadsP.catch(() => null) : null;
+    if (downloads) return downloads.save({ filename, data: text });
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return { status: "saved" };
+  }
+  const fileSafe = t => (pdfSafe(t).trim().replace(/[^\w\- ]+/g, "").replace(/\s+/g, "-") || "flowchart");
+
+  // ---------- Flowcharts in this browser ----------
+  const chartSel = document.getElementById("chartSel");
+  function renderChartSel() {
+    chartSel.innerHTML = lib.charts.map(c => `<option value="${esc(c.id)}"${c.id === lib.current ? " selected" : ""}>${esc(c.title || "Untitled flowchart")}</option>`).join("");
+    document.getElementById("delChartBtn").disabled = false;
+  }
+  function openChart(id) {
+    useChart(id); writeLib();
+    state = load(); picked = null;
+    undoStack.length = 0; redoStack.length = 0; lastJson = JSON.stringify(state); lastPush = 0;
+    render(); updateUndoButtons(); renderChartSel();
+    window.scrollTo(0, 0);
+  }
+  function createChart(st) {
+    const id = newId();
+    try { localStorage.setItem(chartKey(id), JSON.stringify(st)); localStorage.setItem(chartKey(id) + "-saved-at", String(Date.now())); }
+    catch (e) { return false; }
+    lib.charts.unshift({ id, title: st.title || "Untitled flowchart", updated: Date.now() });
+    openChart(id);
+    return true;
+  }
+  function deleteChart(id) {
+    const c = lib.charts.find(x => x.id === id); if (!c) return;
+    try { [chartKey(id), chartKey(id) + "-saved-at", "flowchart-history-" + id].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+    lib.charts = lib.charts.filter(x => x.id !== id);
+    if (!lib.charts.length) { createChart(startFrom({ kind: "blank" }, "Untitled flowchart", todayISO())); toast("Deleted. Started a new blank flowchart."); return; }
+    openChart(lib.charts[0].id);
+    toast(`Deleted "${c.title || "Untitled flowchart"}".`);
+  }
+  chartSel.addEventListener("change", () => { if (chartSel.value !== lib.current) openChart(chartSel.value); });
+  document.getElementById("delChartBtn").addEventListener("click", () => {
+    const c = lib.charts.find(x => x.id === lib.current);
+    confirmThen(`Delete "${(c && c.title) || "Untitled flowchart"}" and its history from this browser? This can't be undone.`, "Delete", () => deleteChart(lib.current));
+  });
+
+  // ---------- Templates ----------
+  // Files from other people are checked field by field before they are used.
+  function cleanItems(items, depth) {
+    if (!Array.isArray(items) || depth > 12) return [];
+    let next = 1;
+    const out = [];
+    for (const it of items.slice(0, 500)) {
+      if (!it || typeof it !== "object") continue;
+      const id = Number.isFinite(+it.id) && +it.id > 0 ? Math.floor(+it.id) : 900000 + next++;
+      if (it.kind === "split") {
+        const branches = (Array.isArray(it.branches) ? it.branches : []).slice(0, 26).map(b => cleanItems(b, depth + 1));
+        if (branches.length < 2) { out.push(...branches.flat()); continue; }
+        const labels = branches.map((_, k) => String((Array.isArray(it.labels) && it.labels[k]) || "Path " + letter(k)).slice(0, 60));
+        out.push({ kind: "split", id, labels, branches, merge: !!it.merge });
+      } else {
+        const st = { kind: "step", id, type: TYPES[it.type] ? it.type : "step", name: String(it.name || "").slice(0, 200), desc: String(it.desc || "").slice(0, 2000),
+          dur: it.dur === "" || it.dur == null ? "" : (Number.isFinite(+it.dur) ? String(+it.dur) : ""), unit: UNITS[it.unit] ? it.unit : "min" };
+        if (st.type === "decision") { st.yes = String(it.yes || "Yes").slice(0, 40); st.no = String(it.no || "No").slice(0, 40); st.noTarget = Number.isFinite(+it.noTarget) && it.noTarget != null ? +it.noTarget : null; }
+        out.push(st);
+      }
+    }
+    return out;
+  }
+  function chartToTemplate(st) {
+    const t = JSON.parse(JSON.stringify(st));
+    walk(t.items, it => { delete it.pin; });
+    return { title: t.title, items: t.items, startTime: t.startTime, skipWeekends: t.skipWeekends };
+  }
+  function blankChart() {
+    uid = 1;
+    return { title: "Untitled flowchart", items: [mk("start", "Start", "", 0, "min"), mk("step", "First step", "", 1, "wk"), mk("end", "Finish", "", 0, "min")] };
+  }
+  function exampleChart() { uid = 1; return { title: "New Customer Onboarding", items: template() }; }
+  // source: { kind: "blank" | "example" | "template", tpl }
+  function startFrom(source, name, startDate) {
+    const base = source.kind === "template" ? source.tpl.chart : source.kind === "example" ? exampleChart() : blankChart();
+    const items = cleanItems(JSON.parse(JSON.stringify(base.items || [])), 0);
+    const st = { title: (name || "").trim() || base.title || "Untitled flowchart", items,
+      startDate: startDate || "", startTime: /^\d{2}:\d{2}$/.test(base.startTime || "") ? base.startTime : "09:00",
+      skipWeekends: base.skipWeekends === undefined ? true : !!base.skipWeekends };
+    return withDefaults(st);
+  }
+  function readTpls() { try { const t = JSON.parse(localStorage.getItem(TPLS)); return Array.isArray(t) ? t : []; } catch (e) { return []; } }
+  function writeTpls(t) { try { localStorage.setItem(TPLS, JSON.stringify(t)); return true; } catch (e) { return false; } }
+  function addTemplate(name, chart) {
+    const tpl = { id: newId(), name: (name || "").trim().slice(0, 120) || "Untitled template", saved: Date.now(), chart: { title: chart.title, items: cleanItems(chart.items, 0), startTime: chart.startTime, skipWeekends: chart.skipWeekends } };
+    const t = readTpls().filter(x => x.name !== tpl.name); // same name replaces the older one
+    t.unshift(tpl);
+    return writeTpls(t) ? tpl : null;
+  }
+  const tplFileText = tpl => JSON.stringify({ kind: "flowchart-template", format: 1, name: tpl.name, saved: new Date(tpl.saved).toISOString(), chart: tpl.chart }, null, 2);
+  const shortDate = t => new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+
+  // New flowchart dialog
+  const newDlg = document.getElementById("newDlg"), newPick = document.getElementById("newPick");
+  const newMsg = (t, err) => { const m = document.getElementById("newMsg"); m.textContent = t || ""; m.classList.toggle("err", !!err); };
+  function renderPick(selectId) {
+    const tpls = readTpls();
+    const opt = (val, name, meta, checked) => `<label class="pick"><input type="radio" name="startFrom" value="${esc(val)}"${checked ? " checked" : ""}><span><span class="pn">${esc(name)}</span><span class="pm">${esc(meta)}</span></span></label>`;
+    newPick.innerHTML = opt("blank", "Blank flowchart", "Start, one step and Finish, ready to fill in", !selectId)
+      + tpls.map(t => opt("tpl:" + t.id, t.name, `Your template · ${countSteps(t.chart.items)} steps · saved ${shortDate(t.saved)}`, selectId === t.id)).join("")
+      + opt("example", "Example: New Customer Onboarding", "A sample onboarding flow with a Yes/No split, to see how things work", false);
+  }
+  function openNew(selectId) {
+    newMsg(""); renderPick(selectId);
+    document.getElementById("newName").value = "";
+    document.getElementById("newName").placeholder = "Untitled flowchart";
+    document.getElementById("newStart").value = todayISO();
+    newDlg.classList.add("open"); document.getElementById("newName").focus();
+  }
+  document.getElementById("newChartBtn").addEventListener("click", () => openNew());
+  document.getElementById("newCancel").addEventListener("click", () => newDlg.classList.remove("open"));
+  document.getElementById("newCreate").addEventListener("click", () => {
+    const v = (newPick.querySelector("input:checked") || {}).value || "blank";
+    let source = { kind: v === "example" ? "example" : "blank" };
+    if (v.indexOf("tpl:") === 0) {
+      const tpl = readTpls().find(t => t.id === v.slice(4));
+      if (!tpl) { newMsg("That template isn't here any more.", true); renderPick(); return; }
+      source = { kind: "template", tpl };
+    }
+    const name = document.getElementById("newName").value || (source.kind === "template" ? source.tpl.name : "");
+    const st = startFrom(source, name, document.getElementById("newStart").value);
+    if (!createChart(st)) { newMsg("Couldn't create it: this browser's storage is full. Delete a flowchart or some templates and try again.", true); return; }
+    newDlg.classList.remove("open");
+    toast(`Created "${st.title}".`);
+    focusField(st.items[0] && st.items[0].id, "name");
+  });
+  document.getElementById("tplFile").addEventListener("change", async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    if (f.size > 2 * 1024 * 1024) { newMsg("That file is too big to be a flowchart template.", true); return; }
+    let obj;
+    try { obj = JSON.parse(await f.text()); } catch (err) { newMsg("That file isn't a flowchart template.", true); return; }
+    const chart = obj && obj.kind === "flowchart-template" ? obj.chart : obj;
+    if (!chart || !Array.isArray(chart.items)) { newMsg("That file isn't a flowchart template.", true); return; }
+    const tpl = addTemplate(String((obj && obj.name) || chart.title || f.name.replace(/\.json$/i, "")), chart);
+    if (!tpl) { newMsg("Couldn't keep the template: this browser's storage is full.", true); return; }
+    renderPick(tpl.id);
+    newMsg(`Added the template "${tpl.name}". It's selected below and stays in your Templates.`);
+  });
+
+  // Templates dialog
+  const tplDlg = document.getElementById("tplDlg"), tplList = document.getElementById("tplList");
+  const tplMsg = (t, err) => { const m = document.getElementById("tplMsg"); m.textContent = t || ""; m.classList.toggle("err", !!err); };
+  function renderTpls() {
+    const t = readTpls();
+    tplList.innerHTML = t.length ? t.map(x => `<div class="histrow"><div class="hi"><span class="hw">${esc(x.name)}</span>
+      <span class="hm">${countSteps(x.chart.items)} steps · saved ${esc(shortDate(x.saved))}</span></div>
+      <div class="acts"><button class="btn small" data-t="use" data-id="${esc(x.id)}" type="button">Use</button>
+      <button class="btn small" data-t="dl" data-id="${esc(x.id)}" type="button">Download</button>
+      <button class="btn small danger" data-t="del" data-id="${esc(x.id)}" type="button">Delete</button></div></div>`).join("")
+      : `<p class="histnote">No templates yet. Save this flowchart as one above.</p>`;
+  }
+  document.getElementById("tplBtn").addEventListener("click", () => {
+    tplMsg(""); renderTpls();
+    document.getElementById("tplName").value = (state.title || "").trim() || "Untitled template";
+    tplDlg.classList.add("open"); document.getElementById("tplName").focus();
+  });
+  document.getElementById("tplClose").addEventListener("click", () => tplDlg.classList.remove("open"));
+  document.getElementById("tplSave").addEventListener("click", () => {
+    const name = document.getElementById("tplName").value.trim() || "Untitled template";
+    const existed = readTpls().some(x => x.name === name);
+    const tpl = addTemplate(name, chartToTemplate(state));
+    tplMsg(tpl ? (existed ? `Updated the template "${tpl.name}".` : `Saved the template "${tpl.name}".`) : "Couldn't save: this browser's storage is full.", !tpl);
+    renderTpls();
+  });
+  tplList.addEventListener("click", async e => {
+    const b = e.target.closest("button[data-t]"); if (!b) return;
+    const tpl = readTpls().find(x => x.id === b.dataset.id); if (!tpl) { renderTpls(); return; }
+    if (b.dataset.t === "use") { tplDlg.classList.remove("open"); openNew(tpl.id); return; }
+    if (b.dataset.t === "del") {
+      confirmThen(`Delete the template "${tpl.name}"? Flowcharts already made from it stay as they are.`, "Delete", () => { writeTpls(readTpls().filter(x => x.id !== tpl.id)); renderTpls(); tplMsg("Template deleted."); });
+      return;
+    }
+    try { await saveFile(fileSafe(tpl.name) + ".flowchart-template.json", tplFileText(tpl)); tplMsg(`Downloaded "${tpl.name}". Send the file to anyone who should use it.`); }
+    catch (err) { tplMsg(err && err.code === "declined" ? "Download cancelled." : "Couldn't download the file here.", err && err.code !== "declined"); }
+  });
+
+  window.__fc = { get state() { return state; }, buildPdf, render, branchFrom, applyRejoin, removeChain, locate, openChart, get lib() { return lib; }, readTpls };
+  initLib();
   state = load();
-  render();
+  render(); renderChartSel();
   lastJson = JSON.stringify(state); updateUndoButtons();
 })();
 </script>
